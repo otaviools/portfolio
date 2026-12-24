@@ -201,8 +201,6 @@ if (trajetoria) {
 }
 
 //Section Portfólio - Ficha
-const fichas = document.querySelectorAll(".projeto-botao");
-
 function ativarFicha(event) {
   const botao = event.currentTarget;
   const controls = botao.getAttribute("aria-controls");
@@ -213,33 +211,15 @@ function ativarFicha(event) {
   botao.setAttribute("aria-expanded", ativa);
 }
 
-fichas.forEach((botao) => botao.addEventListener("click", ativarFicha));
-
 //Section Portfólio - GitHub (repositórios com o tópico "portfolio")
 const listaProjetos = document.querySelector(".portfolio-container");
+const avisoProjetos = document.querySelector(".portfolio-aviso");
 
 function criar(tag, classe, texto) {
   const elemento = document.createElement(tag);
   if (classe) elemento.className = classe;
   if (texto !== undefined) elemento.textContent = texto;
   return elemento;
-}
-
-function normalizarUrl(url) {
-  return (url || "").replace(/\/+$/, "").toLowerCase();
-}
-
-function projetoJaExiste(projeto) {
-  if (document.querySelector(".projeto-" + projeto.slug)) return true;
-  if (document.querySelector(`.projeto[data-repo="${projeto.slug}"]`)) return true;
-
-  const links = [...document.querySelectorAll(".projeto-nome a")].map((a) =>
-    normalizarUrl(a.href),
-  );
-  return (
-    links.includes(normalizarUrl(projeto.site)) ||
-    links.includes(normalizarUrl(projeto.repositorio))
-  );
 }
 
 function criarLink(classe, texto, url) {
@@ -354,10 +334,7 @@ function aplicarIdentidade(ficha, identidade) {
   const bloco = criarIdentidade(identidade);
   if (!bloco) return;
 
-  const conteudo = ficha.querySelector(".projeto-ficha-conteudo");
-  const antigo = conteudo.querySelector(".card-right, .identidade");
-  if (antigo) antigo.replaceWith(bloco);
-  else conteudo.appendChild(bloco);
+  ficha.querySelector(".projeto-ficha-conteudo").appendChild(bloco);
 }
 
 function criarFicha(projeto) {
@@ -424,46 +401,24 @@ function numerarProjetos() {
 async function carregarProjetosGithub() {
   try {
     const resposta = await fetch("/api/projetos");
-    if (!resposta.ok) return;
-
-    const novos = (await resposta.json()).filter(
-      (projeto) => projeto.site && !projetoJaExiste(projeto),
-    );
-    if (!novos.length) return;
-
-    const fragmento = document.createDocumentFragment();
-    novos.forEach((projeto) => fragmento.appendChild(criarProjeto(projeto)));
-    listaProjetos.prepend(fragmento);
-    numerarProjetos();
-  } catch (erro) {
-    // Sem API (ex.: servidor local estático): mantém só os projetos do HTML.
-  }
-}
-
-// Projetos escritos no HTML: busca a identidade ao abrir a ficha pela 1ª vez
-async function carregarIdentidadeDoRepo(item) {
-  if (item.dataset.identidade) return;
-  item.dataset.identidade = "carregando";
-
-  try {
-    const resposta = await fetch(
-      "/api/projetos?repo=" + encodeURIComponent(item.dataset.repo),
-    );
     if (!resposta.ok) throw new Error("API indisponível");
 
-    const projeto = await resposta.json();
-    aplicarIdentidade(item.querySelector(".projeto-ficha"), projeto.identidade);
-    item.dataset.identidade = "ok";
+    const projetos = await resposta.json();
+    if (!projetos.length) {
+      avisoProjetos.textContent = "Nenhum projeto publicado ainda.";
+      return;
+    }
+
+    projetos.forEach((projeto) =>
+      listaProjetos.appendChild(criarProjeto(projeto)),
+    );
+    numerarProjetos();
+    avisoProjetos.remove();
   } catch (erro) {
-    item.dataset.identidade = "indisponivel";
+    // Sem API (ex.: servidor local estático ou limite do GitHub)
+    avisoProjetos.textContent = "Não foi possível carregar os projetos agora.";
   }
 }
-
-document.querySelectorAll(".projeto[data-repo]").forEach((item) => {
-  item
-    .querySelector(".projeto-botao")
-    .addEventListener("click", () => carregarIdentidadeDoRepo(item));
-});
 
 if (listaProjetos) {
   carregarProjetosGithub();

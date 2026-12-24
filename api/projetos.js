@@ -3,14 +3,12 @@
 // arredondamento) a partir do CSS e do HTML de cada repositório.
 //
 // GET /api/projetos            -> todos os repositórios com o tópico
-// GET /api/projetos?repo=nome  -> identidade de um repositório específico
 //
 // Um portfolio.json opcional na raiz do repositório sobrescreve qualquer
 // campo extraído (nome, tipo, ano, stack, site, logo, cores, fontes).
 
 const USUARIO = process.env.GITHUB_USUARIO || "otaviools";
 const TOPICO = "portfolio";
-const NOME_REPO = /^[A-Za-z0-9._-]{1,100}$/;
 const HEX = /^#[0-9a-fA-F]{3,8}$/;
 const NOME_FONTE = /^[A-Za-zÀ-ÿ0-9 ]{1,40}$/;
 const PESOS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
@@ -406,18 +404,6 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const nomeRepo = req.query && req.query.repo;
-
-    if (nomeRepo !== undefined) {
-      if (!NOME_REPO.test(nomeRepo)) {
-        return res.status(400).json({ error: "Repositório inválido" });
-      }
-      const repo = await buscarJson(`https://api.github.com/repos/${USUARIO}/${nomeRepo}`);
-      const projeto = await montarProjeto(repo);
-      res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
-      return res.status(200).json(projeto);
-    }
-
     const repos = (
       await buscarJson(`https://api.github.com/users/${USUARIO}/repos?per_page=100&sort=created`)
     ).filter((repo) => !repo.fork && (repo.topics || []).includes(TOPICO));
